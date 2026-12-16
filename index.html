@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paper Boat</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside>
+    <h1>Paper Boat</h1>
+    <p id="status">Unfolding the map…</p>
+
+    <section id="setup">
+      <button id="locate" type="button" disabled>Use my location</button>
+      <form id="launch-form">
+        <label>Boat name <input id="name" maxlength="30" placeholder="Little Boat"></label>
+        <label>A note on board <textarea id="message" maxlength="200" rows="3"></textarea></label>
+        <label>Launch
+          <select id="when">
+            <option value="0">now</option>
+            <option value="7">as if 7 days ago</option>
+            <option value="30">as if 30 days ago</option>
+          </select>
+        </label>
+        <button id="launch" disabled>Set it on the water</button>
+      </form>
+    </section>
+
+    <section id="voyage" hidden>
+      <h2 id="title"></h2>
+      <p id="note"></p>
+      <dl>
+        <div><dt>Days</dt><dd id="day"></dd></div>
+        <div><dt>Travelled</dt><dd id="travelled"></dd></div>
+        <div><dt>From start</dt><dd id="from"></dd></div>
+      </dl>
+      <button id="peek" type="button">Where might it go?</button>
+      <h3>Log</h3>
+      <ul id="log"></ul>
+      <button id="reset" type="button" class="quiet">Fold a new boat</button>
+    </section>
+  </aside>
+  <main id="map"></main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
