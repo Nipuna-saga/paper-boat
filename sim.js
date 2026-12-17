@@ -133,7 +133,7 @@ export function drift({ current = 0, currentDir = 0, wind = 0, windDir = 0 }) {
 }
 
 // Advance a boat hour by hour. getConditions(lat, lon, time) returns speeds in km/h.
-export async function sail(boat, until, getConditions, land) {
+export async function sail(boat, until, getConditions, land, observe) {
   const b = structuredClone(boat);
   const note = (text) => b.log.push({ time: b.time, text });
 
@@ -158,6 +158,7 @@ export async function sail(boat, until, getConditions, land) {
         b.status = "beached";
         note(`${b.name} washed ashore after ${Math.round((b.time - b.launchTime) / DAY)} days.`);
         b.trail.push([b.lat, b.lon, b.time]);
+        observe?.(b, note);
         break;
       }
     }
@@ -179,7 +180,10 @@ export async function sail(boat, until, getConditions, land) {
       b.lastStorm = b.time;
       note(`Rough weather: wind of ${Math.round(c.wind)} km/h.`);
     }
-    if ((b.time - b.launchTime) % (6 * HOUR) === 0) b.trail.push([b.lat, b.lon, b.time]);
+    if ((b.time - b.launchTime) % (6 * HOUR) === 0) {
+      b.trail.push([b.lat, b.lon, b.time]);
+      observe?.(b, note);
+    }
   }
   return b;
 }

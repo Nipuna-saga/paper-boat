@@ -1,5 +1,6 @@
 import { HOUR, distanceKm, makeLand, newBoat, sail } from "./sim.js";
 import { PAST_DAYS, getConditions } from "./weather.js";
+import { isNight, makeObserver, makePlaces, offshore } from "./places.js";
 
 const DAY = 24 * HOUR;
 const KEY = "paper-boat";
@@ -13,7 +14,7 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 const layer = L.layerGroup().addTo(map);
 
-let land, boat, chosen, busy = false;
+let land, describe, observe, boat, chosen, busy = false;
 
 const say = (text) => ($("status").textContent = text);
 
@@ -66,6 +67,18 @@ function draw() {
   return { path, here };
 }
 
+// A line about where the boat is and what it feels like there right now.
+async function showNow(b) {
+  if (!describe) return;
+  const place = describe(b.lat, b.lon);
+  const where = `In ${place.sea === "open water" ? "open water" : `the ${place.sea}`}, ${offshore(place)}.`;
+  $("now").textContent = where;
+  if (b.status !== "adrift") return;
+  const c = await getConditions(b.lat, b.lon, now());
+  $("now").textContent = `${where} It is ${isNight(now(), b.lon) ? "night" : "day"} there, ` +
+    `wind ${Math.round(c.wind)} km/h, current ${c.current.toFixed(1)} km/h.`;
+}
+
 async function update() {
   if (busy || !boat) return;
   busy = true;
@@ -77,11 +90,12 @@ async function update() {
     const from = current.time < oldest
       ? { ...current, time: current.time + Math.ceil((oldest - current.time) / DAY) * DAY }
       : current;
-    const result = await sail(from, now(), getConditions, land);
+    const result = await sail(from, now(), getConditions, land, observe);
     if (boat !== current) return; // the boat was replaced while we waited
     boat = result;
     localStorage.setItem(KEY, JSON.stringify(boat));
     draw();
+    await showNow(boat);
     say(boat.status === "beached"
       ? "Your boat has come ashore."
       : "Adrift. It moves in real time, so come back later.");
@@ -156,6 +170,13 @@ try {
   const res = await fetch("data/land.geojson");
   if (!res.ok) throw new Error();
   land = makeLand(await res.json());
+  try {
+    const places = await fetch("data/places.json");
+    describe = makePlaces(await places.json());
+    observe = makeObserver(describe);
+  } catch {
+    // The boat still sails without place names.
+  }
   try {
     boat = JSON.parse(localStorage.getItem(KEY));
   } catch {

@@ -18,7 +18,8 @@ Then open http://localhost:8000.
 
 - `sim.js` moves the boat hour by hour: ocean current plus 3% of the wind.
 - `weather.js` gets both from [Open-Meteo](https://open-meteo.com/).
-- `data/land.geojson` is the Natural Earth 1:50m coastline (public domain).
+- `places.js` names the sea and nearest country for the log.
+- `data/` holds Natural Earth 1:50m coastline, sea and country outlines (public domain).
 
 The boat is saved in your browser and catches up whenever you open the page.
 For its first week it is pushed gently out to sea; after that it can wash ashore.

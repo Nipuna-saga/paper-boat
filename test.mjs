@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { HOUR, distanceKm, drift, makeLand, move, newBoat, sail } from "./sim.js";
+import { isNight, makeObserver, makePlaces } from "./places.js";
 
 const land = makeLand(JSON.parse(readFileSync(new URL("./data/land.geojson", import.meta.url))));
 const calm = { isLand: () => false };
@@ -35,5 +36,22 @@ assert.deepEqual(twice, sailed);
 const wall = { isLand: (lat, lon) => lon > -29.9 };
 assert.equal((await sail(boat, 168 * HOUR, east, wall)).status, "adrift");
 assert.equal((await sail(boat, 200 * HOUR, east, wall)).status, "beached");
+
+const describe = makePlaces(JSON.parse(readFileSync(new URL("./data/places.json", import.meta.url))));
+const mid = describe(15, 65);
+assert.equal(mid.sea, "Arabian Sea");
+assert.ok(mid.country && mid.km > 100);
+assert.ok(isNight(0, 0) && !isNight(12 * HOUR, 0));
+
+const observe = makeObserver(describe);
+const start = newBoat({ name: "T", note: "", point: [15, 65], time: 0 });
+const open = { isLand: () => false };
+const once = await sail(start, 240 * HOUR, east, open, observe);
+const texts = once.log.map((l) => l.text);
+assert.equal(texts.filter((t) => t.startsWith("Drifting in the Arabian Sea")).length, 1);
+assert.ok(texts.includes("Out of sight of land for the first time."));
+assert.ok(texts.some((t) => t.startsWith("Still in the")), "weekly report");
+const split = await sail(await sail(start, 100 * HOUR, east, open, observe), 240 * HOUR, east, open, observe);
+assert.deepEqual(split, once);
 
 console.log("All tests passed.");
