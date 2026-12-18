@@ -103,7 +103,8 @@ async function update() {
       ? "Your boat has come ashore."
       : "Adrift. It moves in real time, so come back later.");
   } catch (err) {
-    say(err.message);
+    // fetch() reports network trouble as a TypeError with an unhelpful message.
+    say(err instanceof TypeError ? "Couldn't reach the weather service. Reload to try again." : err.message);
   } finally {
     busy = false;
   }
@@ -115,6 +116,14 @@ function showBoat() {
   const { path } = draw();
   map.fitBounds(L.latLngBounds(path), { maxZoom: 8, padding: [40, 40] });
 }
+
+// Hiding the panel gives the whole screen to the map.
+$("menu").onclick = () => {
+  const hidden = ($("panel").hidden = !$("panel").hidden);
+  $("menu").textContent = hidden ? "Show menu" : "Hide menu";
+  $("menu").setAttribute("aria-expanded", String(!hidden));
+  map.invalidateSize();
+};
 
 $("locate").onclick = () => {
   say("Finding you…");
@@ -185,7 +194,8 @@ $("peek").onclick = async () => {
       ? "The forecast has it washing ashore within a week."
       : "Dashed line: a guess at the next 7 days.");
   } catch (err) {
-    say(err.message);
+    // fetch() reports network trouble as a TypeError with an unhelpful message.
+    say(err instanceof TypeError ? "Couldn't reach the weather service. Reload to try again." : err.message);
   } finally {
     busy = false;
   }

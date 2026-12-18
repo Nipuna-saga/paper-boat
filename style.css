@@ -27,10 +27,6 @@ ul { padding-left: 18px; }
   90%, 100% { clip-path: polygon(35% 60%, 50% 20%, 65% 60%, 100% 55%, 75% 85%, 50% 85%, 25% 85%, 0% 55%); }
 }
 @media (prefers-reduced-motion: reduce) { .boat { animation: none; } }
-@media (max-width: 700px) {
-  body { flex-direction: column-reverse; }
-  aside { width: 100%; height: 50%; }
-}
 
 /* Cartoon look: ink outlines, flat colours, offset shadows. */
 :root { --ink: #2b2440; }
@@ -50,3 +46,22 @@ dl div { flex: 1; padding: 6px 8px; background: #fff; border: 3px solid var(--in
 .boat { width: 56px; height: 45px; stroke: var(--ink); stroke-width: 2.2; }
 #fold { background: #4cbbe0; color: var(--ink); font-size: 22px; font-weight: 700; }
 .paper { background: #ff8a5c; }
+
+#menu { position: fixed; top: 12px; right: 12px; z-index: 1000; width: auto; margin: 0; padding: 8px 14px; }
+
+/* Phones: map on top, panel as a sheet below. Last, so it wins over the rules above. */
+@media (max-width: 700px) {
+  body { flex-direction: column-reverse; height: 100dvh; }
+  main { min-height: 0; }
+  aside { width: 100%; height: 55%; padding: 14px 16px; border-right: 0; border-top: 4px solid var(--ink); border-radius: 20px 20px 0 0; }
+  aside:has(#setup:not([hidden])) { height: 66%; }
+  h1 { font-size: 22px; }
+  h2 { margin: 8px 0; font-size: 20px; }
+  p { margin: 6px 0; }
+  label { margin: 8px 0; }
+  textarea { height: 56px; }
+  input, select, textarea { font-size: 16px; } /* smaller text makes iPhones zoom in */
+  dl { gap: 8px; margin: 8px 0; }
+  #launch { position: sticky; bottom: 0; }
+  #launch:disabled { opacity: 1; background: #e9dfc4; }
+}
