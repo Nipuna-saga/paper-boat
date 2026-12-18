@@ -15,7 +15,38 @@ dd { margin: 0; font-weight: 600; }
 ul { padding-left: 18px; }
 .pin { font-size: 24px; line-height: 32px; text-align: center; background: none; border: 0; }
 [hidden] { display: none !important; }
+.boat { width: 40px; height: 32px; stroke: #1f2d3a; stroke-width: 1.5; stroke-linejoin: round; animation: bob 3s ease-in-out infinite; }
+#fold { position: fixed; inset: 0; z-index: 2000; display: grid; place-content: center; justify-items: center; background: rgb(29 92 143 / 0.92); color: #fff; }
+.paper { width: 200px; height: 200px; background: #fbf8f1; animation: fold 2.6s ease-in-out forwards; }
+@keyframes bob { 0%, 100% { transform: rotate(-6deg); } 50% { transform: translateY(-3px) rotate(6deg); } }
+/* A sheet, folded in half, into a hat, into a boat. */
+@keyframes fold {
+  0% { clip-path: polygon(10% 0, 50% 0, 90% 0, 90% 50%, 90% 100%, 50% 100%, 10% 100%, 10% 50%); }
+  30% { clip-path: polygon(10% 50%, 50% 50%, 90% 50%, 90% 75%, 90% 100%, 50% 100%, 10% 100%, 10% 75%); }
+  60% { clip-path: polygon(30% 60%, 50% 30%, 70% 60%, 95% 80%, 70% 80%, 50% 80%, 30% 80%, 5% 80%); }
+  90%, 100% { clip-path: polygon(35% 60%, 50% 20%, 65% 60%, 100% 55%, 75% 85%, 50% 85%, 25% 85%, 0% 55%); }
+}
+@media (prefers-reduced-motion: reduce) { .boat { animation: none; } }
 @media (max-width: 700px) {
   body { flex-direction: column-reverse; }
   aside { width: 100%; height: 50%; }
 }
+
+/* Cartoon look: ink outlines, flat colours, offset shadows. */
+:root { --ink: #2b2440; }
+body { color: var(--ink); font-family: "Chalkboard SE", "Comic Neue", "Comic Sans MS", ui-rounded, system-ui, sans-serif; }
+aside { background: #fff4d6; border-right: 4px solid var(--ink); }
+h1 { font-size: 30px; transform: rotate(-2deg); }
+button, input, textarea, select { border: 3px solid var(--ink); border-radius: 14px; font-family: inherit; color: var(--ink); }
+input, textarea, select { background: #fff; }
+button { background: #ffcb3d; box-shadow: 3px 4px 0 var(--ink); font-weight: 700; }
+button.quiet { border: 3px solid var(--ink); background: #fff; }
+button:active:not(:disabled) { transform: translate(3px, 4px); box-shadow: none; }
+dl div { flex: 1; padding: 6px 8px; background: #fff; border: 3px solid var(--ink); border-radius: 12px; }
+#log { list-style: none; padding: 0; }
+#log li { margin: 8px 0; padding: 8px 10px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; }
+#map { background: #7fd3f0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='50'%3E%3Cpath d='M10 20q8-8 16 0t16 0' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.pin { font-size: 30px; line-height: 45px; }
+.boat { width: 56px; height: 45px; stroke: var(--ink); stroke-width: 2.2; }
+#fold { background: #4cbbe0; color: var(--ink); font-size: 22px; font-weight: 700; }
+.paper { background: #ff8a5c; }

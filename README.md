@@ -21,14 +21,16 @@ Then open http://localhost:8000.
 - `places.js` names the sea and nearest country for the log.
 - `data/` holds Natural Earth 1:50m coastline, sea and country outlines (public domain).
 
+**Copy a link to this boat** packs the name, note, launch point and time into the link, so
+another device can replay the voyage for about 3 months. The replayed path may differ a little.
+
 The boat is saved in your browser and catches up whenever you open the page.
 For its first week it is pushed gently out to sea; after that it can wash ashore.
 
 ## Privacy
 
 Your exact location is not saved. The launch point (on the water near you) is saved in
-your browser, the boat's position is sent to Open-Meteo, and map tiles come from
-OpenStreetMap.
+your browser, and the boat's position is sent to Open-Meteo.
 
 ## Limits
 

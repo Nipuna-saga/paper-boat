@@ -1,17 +1,20 @@
 import { HOUR, distanceKm, makeLand, newBoat, sail } from "./sim.js";
 import { PAST_DAYS, getConditions } from "./weather.js";
 import { isNight, makeObserver, makePlaces, offshore } from "./places.js";
+import { fromHash, toHash } from "./share.js";
 
 const DAY = 24 * HOUR;
 const KEY = "paper-boat";
 const $ = (id) => document.getElementById(id);
 const now = () => Math.floor(Date.now() / 1000);
+const shared = fromHash(location.hash); // someone else's boat, opened from a link
+const BOAT = `<svg class="boat" viewBox="0 0 40 32" aria-label="paper boat">
+  <path d="M20 2 31 20H9Z" fill="#fff"/><path d="M20 2v18H9Z" fill="#ffe3a3"/>
+  <path d="M1 18h38l-8 13H9Z" fill="#ff8a5c"/>
+  <circle cx="15" cy="23" r="1.8" fill="#2b2440" stroke="none"/><circle cx="25" cy="23" r="1.8" fill="#2b2440" stroke="none"/>
+  <path d="M17 26q3 3 6 0" fill="none"/></svg>`;
 
 const map = L.map("map", { worldCopyJump: true }).setView([15, 60], 3);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 18,
-  attribution: "&copy; OpenStreetMap contributors",
-}).addTo(map);
 const layer = L.layerGroup().addTo(map);
 
 let land, describe, observe, boat, chosen, busy = false;
@@ -19,7 +22,7 @@ let land, describe, observe, boat, chosen, busy = false;
 const say = (text) => ($("status").textContent = text);
 
 function marker(point, emoji) {
-  return L.marker(point, { icon: L.divIcon({ className: "pin", html: emoji, iconSize: [32, 32] }) });
+  return L.marker(point, { icon: L.divIcon({ className: "pin", html: emoji, iconSize: [56, 45] }) });
 }
 
 // Keep lines from jumping across the whole map at the date line.
@@ -37,7 +40,7 @@ function choose(lat, lon) {
   const { point, carriedKm } = land.launchPoint(lat, L.latLng(lat, lon).wrap().lng);
   chosen = point;
   layer.clearLayers();
-  marker(point, "⛵").addTo(layer);
+  marker(point, BOAT).addTo(layer);
   map.setView(point, 8);
   $("launch").disabled = false;
   say(carriedKm > 1
@@ -48,9 +51,9 @@ function choose(lat, lon) {
 function draw() {
   layer.clearLayers();
   const path = unwrap([...boat.trail, [boat.lat, boat.lon]]);
-  L.polyline(path, { color: "#1d5c8f", weight: 3 }).addTo(layer);
+  L.polyline(path, { color: "#2b2440", weight: 4, dashArray: "1 9" }).addTo(layer);
   marker(path[0], "📍").addTo(layer);
-  const here = marker(path.at(-1), boat.status === "beached" ? "🏝️" : "⛵").addTo(layer);
+  const here = marker(path.at(-1), boat.status === "beached" ? "🏝️" : BOAT).addTo(layer);
 
   const days = Math.floor((boat.time - boat.launchTime) / DAY);
   $("title").textContent = boat.name;
@@ -93,7 +96,7 @@ async function update() {
     const result = await sail(from, now(), getConditions, land, observe);
     if (boat !== current) return; // the boat was replaced while we waited
     boat = result;
-    localStorage.setItem(KEY, JSON.stringify(boat));
+    if (!shared) localStorage.setItem(KEY, JSON.stringify(boat));
     draw();
     await showNow(boat);
     say(boat.status === "beached"
@@ -124,9 +127,19 @@ $("locate").onclick = () => {
 
 map.on("click", ({ latlng }) => land && choose(latlng.lat, latlng.lng));
 
+// Plays the folding animation over the map.
+async function fold() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  $("fold").hidden = false;
+  await new Promise((done) => setTimeout(done, 2600));
+  $("fold").hidden = true;
+}
+
 $("launch-form").onsubmit = async (e) => {
   e.preventDefault();
   if (!chosen) return;
+  $("launch").disabled = true;
+  await fold();
   const daysAgo = Number($("when").value);
   boat = newBoat({
     name: $("name").value.trim() || "Little Boat",
@@ -135,9 +148,27 @@ $("launch-form").onsubmit = async (e) => {
     time: now() - daysAgo * DAY,
   });
   showBoat();
+  await follow();
+};
+
+async function follow() {
   await update();
   map.fitBounds(L.latLngBounds(draw().path), { maxZoom: 8, padding: [40, 40] });
+  setInterval(update, 10 * 60 * 1000);
+}
+
+$("share").onclick = async () => {
+  const url = location.origin + location.pathname + toHash(boat);
+  try {
+    await navigator.clipboard.writeText(url);
+    say("Link copied. Anyone with it can see your note and launch point.");
+  } catch {
+    prompt("Copy this link:", url);
+  }
 };
+
+// Opening another boat link in the same tab starts over.
+addEventListener("hashchange", () => location.reload());
 
 $("peek").onclick = async () => {
   if (busy) return;
@@ -148,7 +179,7 @@ $("peek").onclick = async () => {
     const { here } = draw();
     const path = unwrap([[boat.lat, boat.lon], ...future.trail.filter((p) => p[2] > boat.time), [future.lat, future.lon]]);
     const shift = here.getLatLng().lng - path[0][1];
-    const line = L.polyline(path.map(([a, o]) => [a, o + shift]), { color: "#d9622b", dashArray: "6 8" }).addTo(layer);
+    const line = L.polyline(path.map(([a, o]) => [a, o + shift]), { color: "#e8457a", weight: 4, dashArray: "8 10" }).addTo(layer);
     map.fitBounds(line.getBounds(), { maxZoom: 9, padding: [60, 60] });
     say(future.status === "beached"
       ? "The forecast has it washing ashore within a week."
@@ -161,6 +192,7 @@ $("peek").onclick = async () => {
 };
 
 $("reset").onclick = () => {
+  if (shared) return location.assign(location.pathname);
   if (!confirm(`Let ${boat.name} go for good and fold a new boat?`)) return;
   localStorage.removeItem(KEY);
   location.reload();
@@ -169,7 +201,14 @@ $("reset").onclick = () => {
 try {
   const res = await fetch("data/land.geojson");
   if (!res.ok) throw new Error();
-  land = makeLand(await res.json());
+  const coast = await res.json();
+  land = makeLand(coast);
+  // A flat cartoon map drawn from the same coastline the boat sails by.
+  L.geoJSON(coast, {
+    interactive: false,
+    attribution: "Natural Earth",
+    style: { color: "#2b2440", weight: 2.5, fillColor: "#a8db6b", fillOpacity: 1 },
+  }).addTo(map).bringToBack();
   try {
     const places = await fetch("data/places.json");
     describe = makePlaces(await places.json());
@@ -178,15 +217,22 @@ try {
     // The boat still sails without place names.
   }
   try {
-    boat = JSON.parse(localStorage.getItem(KEY));
+    boat = shared ? null : JSON.parse(localStorage.getItem(KEY));
   } catch {
     boat = null;
   }
+  const tooOld = shared && now() - shared.time > (PAST_DAYS - 1) * DAY;
+  if (shared && !tooOld) {
+    boat = newBoat(shared);
+    $("share").hidden = true;
+    $("reset").textContent = "Back to my own boat";
+  }
   if (boat) {
     showBoat();
-    await update();
-    map.fitBounds(L.latLngBounds(draw().path), { maxZoom: 8, padding: [40, 40] });
-    setInterval(update, 10 * 60 * 1000);
+    await follow();
+  } else if (tooOld) {
+    $("setup").hidden = true;
+    say("This boat set sail too long ago to replay. Remove the end of the link, from # on, to launch your own.");
   } else {
     $("locate").disabled = false;
     say("Use your location, or click the map.");

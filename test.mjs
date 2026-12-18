@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { HOUR, distanceKm, drift, makeLand, move, newBoat, sail } from "./sim.js";
 import { isNight, makeObserver, makePlaces } from "./places.js";
+import { fromHash, toHash } from "./share.js";
 
 const land = makeLand(JSON.parse(readFileSync(new URL("./data/land.geojson", import.meta.url))));
 const calm = { isLand: () => false };
@@ -53,5 +54,11 @@ assert.ok(texts.includes("Out of sight of land for the first time."));
 assert.ok(texts.some((t) => t.startsWith("Still in the")), "weekly report");
 const split = await sail(await sail(start, 100 * HOUR, east, open, observe), 240 * HOUR, east, open, observe);
 assert.deepEqual(split, once);
+
+const sent = { name: "A & B", note: "hi #1\nbye", start: [-12.3456, 45.6789], launchTime: 1000 };
+assert.deepEqual(fromHash(toHash(sent)), { name: sent.name, note: sent.note, point: sent.start, time: 1000 });
+for (const bad of ["", "#lat=1", "#lat=x&lon=1&t=5", "#lat=1&lon=999&t=5", "#lat=1&lon=1&t=9999999999"]) {
+  assert.equal(fromHash(bad), null, bad);
+}
 
 console.log("All tests passed.");

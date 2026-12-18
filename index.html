@@ -38,12 +38,14 @@
         <div><dt>From start</dt><dd id="from"></dd></div>
       </dl>
       <button id="peek" type="button">Where might it go?</button>
+      <button id="share" type="button" class="quiet">Copy a link to this boat</button>
       <h3>Log</h3>
       <ul id="log"></ul>
       <button id="reset" type="button" class="quiet">Fold a new boat</button>
     </section>
   </aside>
   <main id="map"></main>
+  <div id="fold" hidden><div class="paper"></div><p>Folding your boat…</p></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module" src="app.js"></script>
