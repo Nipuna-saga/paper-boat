@@ -11,6 +11,7 @@
   <button id="menu" type="button" aria-controls="panel" aria-expanded="true">Hide menu</button>
   <aside id="panel">
     <h1>Paper Boat</h1>
+    <button id="about-open" type="button" class="link">What's this?</button>
     <p id="status">Unfolding the map…</p>
 
     <section id="setup">
@@ -58,6 +59,17 @@
     </section>
   </aside>
   <main id="map"></main>
+  <dialog id="about" aria-labelledby="about-title">
+    <h2 id="about-title">Ahoy! What's this?</h2>
+    <p>Fold a paper boat, set it on the sea near you, and see where the world takes it.</p>
+    <ol>
+      <li><b>Launch.</b> Use your location or tap the map, then name your boat.</li>
+      <li><b>Drift.</b> Real ocean currents and wind move it, in real time.</li>
+      <li><b>Come back.</b> Its log tells you what it has passed.</li>
+      <li><b>Share.</b> Copy a link. Sign in if you want to keep the boat saved.</li>
+    </ol>
+    <form method="dialog"><button>Let's sail</button></form>
+  </dialog>
   <div id="fold" hidden><div class="paper"></div><p>Folding your boat…</p></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

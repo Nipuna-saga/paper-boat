@@ -196,6 +196,11 @@ function showBoat() {
   map.fitBounds(L.latLngBounds(path), { maxZoom: 8, padding: [40, 40] });
 }
 
+// The welcome note opens on a first visit, and from "What's this?".
+$("about-open").onclick = () => $("about").showModal();
+$("about").onclose = () => localStorage.setItem("paper-boat-welcomed", "yes");
+if (!localStorage.getItem("paper-boat-welcomed")) $("about").showModal();
+
 // Hiding the panel gives the whole screen to the map.
 $("menu").onclick = () => {
   const hidden = ($("panel").hidden = !$("panel").hidden);
