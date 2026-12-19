@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { HOUR, distanceKm, drift, makeLand, move, newBoat, sail } from "./sim.js";
 import { isNight, makeObserver, makePlaces } from "./places.js";
 import { fromHash, toHash } from "./share.js";
+import { idFromHash, isBoat, makeCloud } from "./cloud.js";
 
 const land = makeLand(JSON.parse(readFileSync(new URL("./data/land.geojson", import.meta.url))));
 const calm = { isLand: () => false };
@@ -60,5 +61,12 @@ assert.deepEqual(fromHash(toHash(sent)), { name: sent.name, note: sent.note, poi
 for (const bad of ["", "#lat=1", "#lat=x&lon=1&t=5", "#lat=1&lon=999&t=5", "#lat=1&lon=1&t=9999999999"]) {
   assert.equal(fromHash(bad), null, bad);
 }
+
+assert.equal(idFromHash("#b=123e4567-e89b-12d3-a456-426614174000"), "123e4567-e89b-12d3-a456-426614174000");
+assert.equal(idFromHash("#b=nope"), null);
+assert.ok(isBoat(sailed));
+assert.ok(!isBoat(null) && !isBoat({ ...sailed, lat: "1" }) && !isBoat({ ...sailed, log: [null] }));
+const failing = makeCloud({ rpc: async () => ({ error: { message: "user_limit" } }) });
+await assert.rejects(failing.create({}), /already have 5/);
 
 console.log("All tests passed.");

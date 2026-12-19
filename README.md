@@ -10,6 +10,16 @@ Fold a paper boat, set it on the sea near you, and watch real currents and wind 
 
 Then open http://localhost:8000.
 
+## Saved boats
+
+Signing in with Google or GitHub lets you save up to 5 boats; a saved boat has a short link
+that opens it with its full history. Without signing in, the link replays the voyage instead.
+There is a cap of 1,000 saved boats in total.
+
+The `boats` table stores only the boat and the owner's user id. Supabase's own sign-in system
+keeps the email and profile that Google or GitHub provide. Project settings are in `config.js`;
+the database rules are in `supabase/migrations`. Enable both providers in the Supabase dashboard.
+
 ## Test
 
     node test.mjs

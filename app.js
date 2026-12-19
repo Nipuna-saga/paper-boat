@@ -2,12 +2,16 @@ import { HOUR, distanceKm, makeLand, newBoat, sail } from "./sim.js";
 import { PAST_DAYS, getConditions } from "./weather.js";
 import { isNight, makeObserver, makePlaces, offshore } from "./places.js";
 import { fromHash, toHash } from "./share.js";
+import { idFromHash, isBoat, loadCloud } from "./cloud.js";
+import { SUPABASE } from "./config.js";
 
 const DAY = 24 * HOUR;
 const KEY = "paper-boat";
 const $ = (id) => document.getElementById(id);
 const now = () => Math.floor(Date.now() / 1000);
-const shared = fromHash(location.hash); // someone else's boat, opened from a link
+const shared = fromHash(location.hash); // a launch packed into a link
+const linkedId = idFromHash(location.hash); // a saved boat
+let viewing = Boolean(shared); // looking at someone else's boat: never save it
 const BOAT = `<svg class="boat" viewBox="0 0 40 32" aria-label="paper boat">
   <path d="M20 2 31 20H9Z" fill="#fff"/><path d="M20 2v18H9Z" fill="#ffe3a3"/>
   <path d="M1 18h38l-8 13H9Z" fill="#ff8a5c"/>
@@ -17,7 +21,7 @@ const BOAT = `<svg class="boat" viewBox="0 0 40 32" aria-label="paper boat">
 const map = L.map("map", { worldCopyJump: true }).setView([15, 60], 3);
 const layer = L.layerGroup().addTo(map);
 
-let land, describe, observe, boat, chosen, busy = false;
+let land, describe, observe, boat, chosen, cloud, busy = false;
 
 const say = (text) => ($("status").textContent = text);
 
@@ -82,6 +86,78 @@ async function showNow(b) {
     `wind ${Math.round(c.wind)} km/h, current ${c.current.toFixed(1)} km/h.`;
 }
 
+// What others may see: everything except the secret that allows changes.
+const publicState = ({ cloud: _, ...state }) => state;
+
+async function saveOnline() {
+  if (!cloud || !boat.cloud) return;
+  try {
+    await cloud.update(boat.cloud.id, publicState(boat));
+  } catch {
+    // It is safe in this browser; the next visit tries again.
+  }
+}
+
+// A short link to the saved boat when signed in; otherwise a replay link.
+async function boatLink() {
+  const base = location.origin + location.pathname;
+  const replay = (why) => ({ url: base + toHash(boat), why });
+  if (!cloud) return replay("");
+  try {
+    if (!(await cloud.signedIn())) return replay("Sign in to save your boat and get a lasting link.");
+    // Save the latest state. If the saved copy isn't there, or isn't ours, make a new one.
+    if (boat.cloud && !(await cloud.update(boat.cloud.id, publicState(boat)))) delete boat.cloud;
+    if (!boat.cloud) boat.cloud = { id: await cloud.create(publicState(boat)) };
+    localStorage.setItem(KEY, JSON.stringify(boat));
+    await showAccount();
+    return { url: `${base}#b=${boat.cloud.id}`, why: "" };
+  } catch (err) {
+    return replay(err.message);
+  }
+}
+
+// Sign-in buttons, or the list of saved boats.
+async function showAccount() {
+  if (!cloud) return;
+  const signedIn = await cloud.signedIn();
+  $("account").hidden = false;
+  $("signed-out").hidden = signedIn;
+  $("signed-in").hidden = !signedIn;
+  if (!signedIn) return;
+  const boats = await cloud.list().catch(() => []);
+  $("saved").replaceChildren(...boats.map(({ id, name }) => {
+    const li = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = `#b=${id}`;
+    link.textContent = name || "Little Boat";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "quiet";
+    remove.textContent = "Delete";
+    remove.onclick = async () => {
+      if (!confirm(`Delete the saved copy of ${link.textContent}? Its link will stop working.`)) return;
+      await cloud.remove(id).catch((err) => say(err.message));
+      if (boat?.cloud?.id === id && !viewing) {
+        delete boat.cloud;
+        localStorage.setItem(KEY, JSON.stringify(boat));
+      }
+      await showAccount();
+    };
+    li.append(link, remove);
+    return li;
+  }));
+}
+
+for (const provider of ["google", "github"]) {
+  $(provider).onclick = () =>
+    cloud.signIn(provider, location.origin + location.pathname).catch((err) => say(err.message));
+}
+
+$("signout").onclick = async () => {
+  await cloud.signOut();
+  await showAccount();
+};
+
 async function update() {
   if (busy || !boat) return;
   busy = true;
@@ -96,7 +172,10 @@ async function update() {
     const result = await sail(from, now(), getConditions, land, observe);
     if (boat !== current) return; // the boat was replaced while we waited
     boat = result;
-    if (!shared) localStorage.setItem(KEY, JSON.stringify(boat));
+    if (!viewing) {
+      localStorage.setItem(KEY, JSON.stringify(boat));
+      await saveOnline();
+    }
     draw();
     await showNow(boat);
     say(boat.status === "beached"
@@ -167,12 +246,12 @@ async function follow() {
 }
 
 $("share").onclick = async () => {
-  const url = location.origin + location.pathname + toHash(boat);
+  const { url, why } = await boatLink();
   try {
     await navigator.clipboard.writeText(url);
-    say("Link copied. Anyone with it can see your note and launch point.");
+    say(`Link copied. Anyone with it can see your note and launch point. ${why}`);
   } catch {
-    prompt("Copy this link:", url);
+    prompt(`Copy this link. ${why}`, url);
   }
 };
 
@@ -202,7 +281,7 @@ $("peek").onclick = async () => {
 };
 
 $("reset").onclick = () => {
-  if (shared) return location.assign(location.pathname);
+  if (viewing) return location.assign(location.pathname);
   if (!confirm(`Let ${boat.name} go for good and fold a new boat?`)) return;
   localStorage.removeItem(KEY);
   location.reload();
@@ -226,20 +305,37 @@ try {
   } catch {
     // The boat still sails without place names.
   }
+  let mine = null;
   try {
-    boat = shared ? null : JSON.parse(localStorage.getItem(KEY));
+    mine = JSON.parse(localStorage.getItem(KEY));
   } catch {
-    boat = null;
+    // Nothing usable saved.
+  }
+  boat = shared ? null : mine;
+  cloud = await loadCloud(SUPABASE).catch(() => null); // boats still sail without it
+  await showAccount().catch(() => {});
+  let missing = false;
+  if (linkedId && mine?.cloud?.id !== linkedId) {
+    const found = await cloud?.get(linkedId).catch(() => null);
+    missing = !isBoat(found);
+    boat = missing ? null : found;
+    // Your own saved boat on a new device becomes this browser's boat.
+    const own = boat && !mine && (await cloud.list().catch(() => [])).some((b) => b.id === linkedId);
+    if (own) boat.cloud = { id: linkedId };
+    viewing = !own;
   }
   const tooOld = shared && now() - shared.time > (PAST_DAYS - 1) * DAY;
-  if (shared && !tooOld) {
-    boat = newBoat(shared);
+  if (shared && !tooOld) boat = newBoat(shared);
+  if (viewing && boat) {
     $("share").hidden = true;
     $("reset").textContent = "Back to my own boat";
   }
   if (boat) {
     showBoat();
     await follow();
+  } else if (missing) {
+    $("setup").hidden = true;
+    say("That boat couldn't be found. Remove the end of the link, from # on, to launch your own.");
   } else if (tooOld) {
     $("setup").hidden = true;
     say("This boat set sail too long ago to replay. Remove the end of the link, from # on, to launch your own.");

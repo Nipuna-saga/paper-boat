@@ -44,6 +44,18 @@
       <ul id="log"></ul>
       <button id="reset" type="button" class="quiet">Fold a new boat</button>
     </section>
+    <section id="account" hidden>
+      <div id="signed-out">
+        <p>Sign in to save your boat.</p>
+        <button id="google" type="button" class="quiet">Sign in with Google</button>
+        <button id="github" type="button" class="quiet">Sign in with GitHub</button>
+      </div>
+      <div id="signed-in" hidden>
+        <h3>My saved boats</h3>
+        <ul id="saved"></ul>
+        <button id="signout" type="button" class="quiet">Sign out</button>
+      </div>
+    </section>
   </aside>
   <main id="map"></main>
   <div id="fold" hidden><div class="paper"></div><p>Folding your boat…</p></div>
